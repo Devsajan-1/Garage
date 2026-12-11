@@ -1,0 +1,185 @@
+import os
+import re
+import sqlite3
+from contextlib import closing
+from datetime import date, datetime
+from pathlib import Path
+from urllib.parse import quote
+
+from flask import Flask, jsonify, render_template, request, send_from_directory
+
+BASE_DIR = Path(__file__).resolve().parent
+DATABASE = BASE_DIR / "bookings.db"
+GARAGE_PHONE = os.environ.get("GARAGE_PHONE", "919000000000")
+GARAGE_PHONE_DISPLAY = os.environ.get("GARAGE_PHONE_DISPLAY", "+91 90000 00000")
+
+DISTRICTS = [
+    "Angul", "Balangir", "Balasore", "Bargarh", "Bhadrak", "Boudh",
+    "Cuttack", "Deogarh", "Dhenkanal", "Gajapati", "Ganjam",
+    "Jagatsinghpur", "Jajpur", "Jharsuguda", "Kalahandi", "Kandhamal",
+    "Kendrapara", "Keonjhar", "Khordha (Bhubaneswar)", "Koraput",
+    "Malkangiri", "Mayurbhanj", "Nabarangpur", "Nayagarh", "Nuapada",
+    "Puri", "Rayagada", "Sambalpur", "Subarnapur", "Sundargarh",
+]
+
+app = Flask(__name__)
+
+
+def get_db():
+    connection = sqlite3.connect(DATABASE)
+    connection.row_factory = sqlite3.Row
+    return connection
+
+
+def init_db():
+    with closing(get_db()) as connection:
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bookings (
+                id TEXT PRIMARY KEY,
+                vehicle_type TEXT NOT NULL,
+                customer_name TEXT NOT NULL,
+                phone TEXT NOT NULL,
+                vehicle_model TEXT NOT NULL,
+                registration TEXT,
+                services TEXT,
+                issue TEXT,
+                district TEXT NOT NULL,
+                town TEXT NOT NULL,
+                address TEXT NOT NULL,
+                preferred_date TEXT NOT NULL,
+                time_slot TEXT NOT NULL,
+                service_location TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        connection.commit()
+
+
+@app.route("/manifest.webmanifest")
+def manifest():
+    response = send_from_directory(str(BASE_DIR / "static"), "manifest.webmanifest")
+    response.headers["Content-Type"] = "application/manifest+json"
+    return response
+
+
+@app.route("/")
+def home():
+    return render_template(
+        "index.html",
+        districts=DISTRICTS,
+        garage_phone=GARAGE_PHONE,
+        garage_phone_display=GARAGE_PHONE_DISPLAY,
+        today=date.today().isoformat(),
+    )
+
+
+@app.post("/api/bookings")
+def create_booking():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "errors": ["Invalid request data"]}), 400
+
+    if GARAGE_PHONE == "919000000000":
+        return jsonify({"ok": False, "errors": ["WhatsApp is not configured. Set GARAGE_PHONE before taking bookings."]}), 503
+
+    required = ("vehicle_type", "name", "phone", "model", "district", "town", "address", "date", "slot", "where")
+    missing = [field for field in required if not str(data.get(field, "")).strip()]
+    if missing:
+        return jsonify({"ok": False, "errors": ["Please complete all required fields"]}), 400
+
+    if data["vehicle_type"] not in ("Bike", "Car"):
+        return jsonify({"ok": False, "errors": ["Choose Bike or Car"]}), 400
+
+    text_limits = {"name": 80, "model": 120, "reg": 30, "town": 80, "address": 300, "issue": 1000}
+    for field, limit in text_limits.items():
+        if len(str(data.get(field, "")).strip()) > limit:
+            return jsonify({"ok": False, "errors": [f"{field.title()} is too long"]}), 400
+
+    phone = re.sub(r"\D", "", str(data["phone"]))
+    if not re.fullmatch(r"[6-9]\d{9}", phone):
+        return jsonify({"ok": False, "errors": ["Enter a valid 10-digit Indian mobile number"]}), 400
+
+    if data["district"] not in DISTRICTS:
+        return jsonify({"ok": False, "errors": ["Choose a valid Odisha district"]}), 400
+
+    allowed_slots = ("Morning (8–12)", "Afternoon (12–4)", "Evening (4–8)", "Emergency – ASAP")
+    if data["slot"] not in allowed_slots:
+        return jsonify({"ok": False, "errors": ["Choose a valid time slot"]}), 400
+
+    allowed_locations = ("My location (doorstep / roadside)", "Nearest Janta Garage workshop")
+    if data["where"] not in allowed_locations:
+        return jsonify({"ok": False, "errors": ["Choose a valid service location"]}), 400
+
+    try:
+        preferred_date = date.fromisoformat(str(data["date"]))
+    except ValueError:
+        return jsonify({"ok": False, "errors": ["Choose a valid preferred date"]}), 400
+
+    if preferred_date < date.today():
+        return jsonify({"ok": False, "errors": ["Preferred date cannot be in the past"]}), 400
+
+    services = data.get("services", [])
+    if not isinstance(services, list):
+        return jsonify({"ok": False, "errors": ["Invalid service selection"]}), 400
+    issue = str(data.get("issue", "")).strip()
+    if not services and not issue:
+        return jsonify({"ok": False, "errors": ["Select a service or describe the problem"]}), 400
+
+    booking_id = f"JG{date.today().strftime('%Y%m%d')}-{os.urandom(3).hex().upper()}"
+    registration = str(data.get("reg", "")).strip().upper()
+    service_text = ", ".join(str(service) for service in services) if isinstance(services, list) else ""
+
+    with closing(get_db()) as connection:
+        connection.execute(
+            """
+            INSERT INTO bookings (
+                id, vehicle_type, customer_name, phone, vehicle_model,
+                registration, services, issue, district, town, address,
+                preferred_date, time_slot, service_location, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                booking_id,
+                str(data["vehicle_type"]),
+                str(data["name"]).strip(),
+                phone,
+                str(data["model"]).strip(),
+                registration,
+                service_text,
+                issue,
+                str(data["district"]),
+                str(data["town"]).strip(),
+                str(data["address"]).strip(),
+                preferred_date.isoformat(),
+                str(data["slot"]),
+                str(data["where"]),
+                datetime.now().isoformat(timespec="seconds"),
+            ),
+        )
+        connection.commit()
+
+    message = (
+        f"*Janta Garage Booking {booking_id}*\n"
+        f"Vehicle: {data['vehicle_type']} – {str(data['model']).strip()}"
+        f"{(' (' + registration + ')') if registration else ''}\n"
+        f"Service: {service_text or 'Other'}\n"
+        f"{('Problem: ' + issue + chr(10)) if issue else ''}"
+        f"Name: {str(data['name']).strip()}\nPhone: {phone}\n"
+        f"Location: {str(data['address']).strip()}, {str(data['town']).strip()}, {data['district']}, Odisha\n"
+        f"Date: {preferred_date.isoformat()} – {data['slot']}\n"
+        f"Service at: {data['where']}"
+    )
+
+    return jsonify({
+        "ok": True,
+        "booking_id": booking_id,
+        "whatsapp_url": f"https://wa.me/{GARAGE_PHONE}?text={quote(message)}",
+    }), 201
+
+
+init_db()
+
+if __name__ == "__main__":
+    app.run(debug=True)
