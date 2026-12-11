@@ -16,3 +16,7 @@ services:
         value: com.jantagarage.app
       - key: ANDROID_SHA256_FINGERPRINT
         sync: false
+      - key: META_WA_TOKEN
+        sync: false
+      - key: META_WA_PHONE_ID
+        sync: false

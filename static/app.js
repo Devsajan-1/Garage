@@ -65,15 +65,9 @@ form.addEventListener('submit', async (event) => {
     const title = document.createElement('b');
     title.textContent = `✅ Booking saved — ${result.booking_id}`;
     const copy = document.createElement('p');
-    copy.textContent = 'Send the booking details to Janta Garage on WhatsApp to confirm.';
-    const link = document.createElement('a');
-    link.className = 'btn';
-    link.href = result.whatsapp_url;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = 'Send on WhatsApp';
+    copy.textContent = 'Your booking has been submitted. Janta Garage will contact you to confirm.';
 
-    statusBox.append(title, copy, link);
+    statusBox.append(title, copy);
     statusBox.scrollIntoView({behavior: 'smooth', block: 'center'});
   } catch (error) {
     statusBox.className = 'error';

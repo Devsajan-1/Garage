@@ -24,6 +24,16 @@ $env:GARAGE_PHONE_DISPLAY="+91 98765 43210"
 
 Bookings are stored in `bookings.db`.
 
+## WhatsApp registration notifications
+
+Set these Render environment variables for automatic Meta WhatsApp alerts:
+
+- `META_WA_TOKEN` — permanent or generated WhatsApp API access token
+- `META_WA_PHONE_ID` — WhatsApp Phone Number ID
+- `GARAGE_PHONE` — recipient number in country-code format, such as `917064145322`
+
+After registration, the backend sends the booking and Google Maps location to the garage without displaying a WhatsApp send button to the customer.
+
 ## Install as an app
 
 The website includes a PWA manifest, 512px icon, and service worker. Deploy it to HTTPS, open the public URL in Chrome or Edge, and choose **Install app**.

@@ -8,6 +8,8 @@ from app import app
 class BookingTestCase(unittest.TestCase):
     def setUp(self):
         app_module.GARAGE_PHONE = "919876543210"
+        app_module.META_WA_TOKEN = ""
+        app_module.META_WA_PHONE_ID = ""
         app.config.update(TESTING=True)
         self.client = app.test_client()
 
@@ -61,7 +63,8 @@ class BookingTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         body = response.get_json()
         self.assertTrue(body["ok"])
-        self.assertIn("wa.me/919876543210", body["whatsapp_url"])
+        self.assertIn("notification_status", body)
+        self.assertNotIn("whatsapp_url", body)
 
     def test_manifest_is_installable(self):
         response = self.client.get("/manifest.webmanifest")

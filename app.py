@@ -4,7 +4,8 @@ import sqlite3
 from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
-from urllib.parse import quote
+from urllib.request import Request, urlopen
+import json
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
@@ -12,6 +13,9 @@ BASE_DIR = Path(__file__).resolve().parent
 DATABASE = BASE_DIR / "bookings.db"
 GARAGE_PHONE = os.environ.get("GARAGE_PHONE", "919000000000")
 GARAGE_PHONE_DISPLAY = os.environ.get("GARAGE_PHONE_DISPLAY", "+91 90000 00000")
+
+META_WA_TOKEN = os.environ.get("META_WA_TOKEN", "")
+META_WA_PHONE_ID = os.environ.get("META_WA_PHONE_ID", "")
 
 DISTRICTS = [
     "Angul", "Balangir", "Balasore", "Bargarh", "Bhadrak", "Boudh",
@@ -59,6 +63,7 @@ def init_db():
             ("latitude", "TEXT"),
             ("longitude", "TEXT"),
             ("location_accuracy", "TEXT"),
+            ("notification_status", "TEXT"),
         ):
             if column not in columns:
                 connection.execute(f"ALTER TABLE bookings ADD COLUMN {column} {definition}")
@@ -181,8 +186,8 @@ def create_booking():
                 id, vehicle_type, customer_name, phone, vehicle_model,
                 registration, services, issue, district, town, address,
                 preferred_date, time_slot, service_location, created_at,
-                latitude, longitude, location_accuracy
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                latitude, longitude, location_accuracy, notification_status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 booking_id,
@@ -203,6 +208,7 @@ def create_booking():
                 latitude,
                 longitude,
                 location_accuracy,
+                "pending",
             ),
         )
         connection.commit()
@@ -221,11 +227,44 @@ def create_booking():
         f"{('\\nLocation accuracy: ' + location_accuracy + ' meters') if location_accuracy else ''}"
     )
 
+    notification_status = send_meta_whatsapp_notification(GARAGE_PHONE, message)
+    with closing(get_db()) as connection:
+        connection.execute("UPDATE bookings SET notification_status = ? WHERE id = ?", (notification_status, booking_id))
+        connection.commit()
+
     return jsonify({
         "ok": True,
         "booking_id": booking_id,
-        "whatsapp_url": f"https://wa.me/{GARAGE_PHONE}?text={quote(message)}",
+        "notification_status": notification_status,
     }), 201
+
+
+def send_meta_whatsapp_notification(recipient, text):
+    if not META_WA_TOKEN or not META_WA_PHONE_ID:
+        return "not_configured"
+
+    payload = {
+        "messaging_product": "whatsapp",
+        "recipient_type": "individual",
+        "to": recipient,
+        "type": "text",
+        "text": {"preview_url": True, "body": text},
+    }
+    request = Request(
+        f"https://graph.facebook.com/v21.0/{META_WA_PHONE_ID}/messages",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {META_WA_TOKEN}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=10) as response:
+            response.read()
+        return "sent"
+    except Exception:
+        return "failed"
 
 
 init_db()
