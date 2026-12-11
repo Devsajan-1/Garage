@@ -80,5 +80,15 @@ class BookingTestCase(unittest.TestCase):
         self.assertIsInstance(response.get_json(), list)
         response.close()
 
+    def test_notification_status_is_safe(self):
+        app_module.META_WA_TOKEN = ""
+        app_module.META_WA_PHONE_ID = ""
+        response = self.client.get("/api/notification-status")
+        self.assertEqual(response.status_code, 200)
+        body = response.get_json()
+        self.assertFalse(body["meta_token_configured"])
+        self.assertFalse(body["meta_phone_id_configured"])
+        self.assertFalse(body["ready"])
+
 if __name__ == "__main__":
     unittest.main()

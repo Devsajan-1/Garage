@@ -5,6 +5,7 @@ from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 import json
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
@@ -263,8 +264,22 @@ def send_meta_whatsapp_notification(recipient, text):
         with urlopen(request, timeout=10) as response:
             response.read()
         return "sent"
+    except HTTPError as error:
+        return f"api_error_{error.code}"
+    except (URLError, TimeoutError):
+        return "network_error"
     except Exception:
         return "failed"
+
+
+@app.get("/api/notification-status")
+def notification_status():
+    return jsonify({
+        "garage_number_configured": GARAGE_PHONE != "919000000000",
+        "meta_token_configured": bool(META_WA_TOKEN),
+        "meta_phone_id_configured": bool(META_WA_PHONE_ID),
+        "ready": bool(META_WA_TOKEN and META_WA_PHONE_ID and GARAGE_PHONE != "919000000000"),
+    })
 
 
 init_db()
