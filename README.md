@@ -53,3 +53,11 @@ After successful deployment, Render provides the real HTTPS address, for example
 ```powershell
 & .\.venv\Scripts\python.exe -m waitress --listen=127.0.0.1:8000 wsgi:application
 ```
+
+The Render start command must bind to `$PORT`:
+
+```text
+gunicorn wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+```
+
+Do not use `127.0.0.1` or port `8000` directly in a hosted deployment.
