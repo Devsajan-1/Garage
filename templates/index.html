@@ -96,6 +96,14 @@
               <option>My location (doorstep / roadside)</option><option>Nearest Janta Garage workshop</option>
             </select>
           </div>
+          <div class="full location-box">
+            <label>Customer location</label>
+            <button class="btn location-button" type="button" id="share-location">📍 Share my live location</button>
+            <p id="location-status" aria-live="polite">Location is optional, but it helps the mechanic reach you.</p>
+            <input type="hidden" id="latitude" name="latitude">
+            <input type="hidden" id="longitude" name="longitude">
+            <input type="hidden" id="location_accuracy" name="location_accuracy">
+          </div>
           <div class="full"><button class="btn submit" type="submit">Confirm booking</button></div>
         </form>
         <div id="status" role="status" aria-live="polite"></div>

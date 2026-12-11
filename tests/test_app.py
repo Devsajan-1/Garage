@@ -54,6 +54,9 @@ class BookingTestCase(unittest.TestCase):
             "where": "My location (doorstep / roadside)",
             "services": ["General service"],
             "issue": "",
+            "latitude": "19.8906117",
+            "longitude": "86.0911840",
+            "location_accuracy": "25",
         })
         self.assertEqual(response.status_code, 201)
         body = response.get_json()

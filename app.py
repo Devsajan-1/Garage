@@ -54,6 +54,14 @@ def init_db():
             )
             """
         )
+        columns = {row[1] for row in connection.execute("PRAGMA table_info(bookings)")}
+        for column, definition in (
+            ("latitude", "TEXT"),
+            ("longitude", "TEXT"),
+            ("location_accuracy", "TEXT"),
+        ):
+            if column not in columns:
+                connection.execute(f"ALTER TABLE bookings ADD COLUMN {column} {definition}")
         connection.commit()
 
 
@@ -144,6 +152,24 @@ def create_booking():
     if not services and not issue:
         return jsonify({"ok": False, "errors": ["Select a service or describe the problem"]}), 400
 
+    latitude = str(data.get("latitude", "")).strip()
+    longitude = str(data.get("longitude", "")).strip()
+    location_accuracy = str(data.get("location_accuracy", "")).strip()
+
+    if (latitude or longitude) and not (latitude and longitude):
+        return jsonify({"ok": False, "errors": ["Both latitude and longitude are required"]}), 400
+
+    if latitude:
+        try:
+            lat_value = float(latitude)
+            lng_value = float(longitude)
+            if not (-90 <= lat_value <= 90 and -180 <= lng_value <= 180):
+                raise ValueError
+            latitude = f"{lat_value:.7f}"
+            longitude = f"{lng_value:.7f}"
+        except (TypeError, ValueError):
+            return jsonify({"ok": False, "errors": ["Invalid shared location"]}), 400
+
     booking_id = f"JG{date.today().strftime('%Y%m%d')}-{os.urandom(3).hex().upper()}"
     registration = str(data.get("reg", "")).strip().upper()
     service_text = ", ".join(str(service) for service in services) if isinstance(services, list) else ""
@@ -154,8 +180,9 @@ def create_booking():
             INSERT INTO bookings (
                 id, vehicle_type, customer_name, phone, vehicle_model,
                 registration, services, issue, district, town, address,
-                preferred_date, time_slot, service_location, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                preferred_date, time_slot, service_location, created_at,
+                latitude, longitude, location_accuracy
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 booking_id,
@@ -173,6 +200,9 @@ def create_booking():
                 str(data["slot"]),
                 str(data["where"]),
                 datetime.now().isoformat(timespec="seconds"),
+                latitude,
+                longitude,
+                location_accuracy,
             ),
         )
         connection.commit()
@@ -187,6 +217,8 @@ def create_booking():
         f"Location: {str(data['address']).strip()}, {str(data['town']).strip()}, {data['district']}, Odisha\n"
         f"Date: {preferred_date.isoformat()} – {data['slot']}\n"
         f"Service at: {data['where']}"
+        f"{('\\nCustomer live location: https://www.google.com/maps?q=' + latitude + ',' + longitude) if latitude and longitude else ''}"
+        f"{('\\nLocation accuracy: ' + location_accuracy + ' meters') if location_accuracy else ''}"
     )
 
     return jsonify({
