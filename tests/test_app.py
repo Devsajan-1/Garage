@@ -67,5 +67,12 @@ class BookingTestCase(unittest.TestCase):
         self.assertIn(b"Janta Garage", response.data)
         response.close()
 
+    def test_asset_links_is_available(self):
+        response = self.client.get("/.well-known/assetlinks.json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content_type, "application/json")
+        self.assertIsInstance(response.get_json(), list)
+        response.close()
+
 if __name__ == "__main__":
     unittest.main()

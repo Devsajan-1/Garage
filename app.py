@@ -57,6 +57,23 @@ def init_db():
         connection.commit()
 
 
+@app.route("/.well-known/assetlinks.json")
+def android_asset_links():
+    package_name = os.environ.get("ANDROID_PACKAGE_NAME", "com.jantagarage.app")
+    fingerprint = os.environ.get("ANDROID_SHA256_FINGERPRINT", "")
+    statements = []
+    if fingerprint:
+        statements = [{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": package_name,
+                "sha256_cert_fingerprints": [fingerprint],
+            },
+        }]
+    return jsonify(statements)
+
+
 @app.route("/manifest.webmanifest")
 def manifest():
     response = send_from_directory(str(BASE_DIR / "static"), "manifest.webmanifest")

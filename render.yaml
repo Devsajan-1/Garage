@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: janta-garage
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.0
+      - key: GARAGE_PHONE
+        sync: false
+      - key: GARAGE_PHONE_DISPLAY
+        sync: false
+      - key: ANDROID_PACKAGE_NAME
+        value: com.jantagarage.app
+      - key: ANDROID_SHA256_FINGERPRINT
+        sync: false

@@ -26,6 +26,18 @@ Bookings are stored in `bookings.db`.
 
 ## Install as an app
 
-The website includes a PWA manifest and service worker. On Chrome or Edge, open the HTTPS deployment and choose **Install app**.
+The website includes a PWA manifest, 512px icon, and service worker. Deploy it to HTTPS, open the public URL in Chrome or Edge, and choose **Install app**.
 
-For an Android APK, deploy the Flask app to HTTPS, open it in PWABuilder, and generate an Android package. No APK source was available in the referenced GitHub repository; only its README existed.
+### Build an Android APK/AAB with PWABuilder
+
+1. Deploy the Flask app using `render.yaml`, Railway, Fly.io, Azure, or another HTTPS host.
+2. Set `GARAGE_PHONE`, `GARAGE_PHONE_DISPLAY`, and optionally `ANDROID_PACKAGE_NAME` in production.
+3. Open https://www.pwabuilder.com/ and enter the HTTPS deployment URL.
+4. Choose **Package for stores** → **Generate Package** in the Android section.
+5. Use package ID `com.jantagarage.app` unless you change `ANDROID_PACKAGE_NAME`.
+6. Select **Google Play**, app version `1.0.0.0`, version code `1`, and a signing key.
+7. Download the package ZIP. It contains an APK/AAB and a signing key.
+
+`/.well-known/assetlinks.json` is served by the Flask app. Before Play Store publication, set `ANDROID_SHA256_FINGERPRINT` to the Play App Signing SHA-256 fingerprint from Google Play Console. The same package name must be used everywhere.
+
+Android packages require Android 7.0 or newer. PWABuilder/Trusted Web Activity packages do not contain a copy of the Flask server; they launch the HTTPS-hosted PWA.
