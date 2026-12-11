@@ -47,3 +47,9 @@ Android packages require Android 7.0 or newer. PWABuilder/Trusted Web Activity p
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Devsajan-1/Garage)
 
 After successful deployment, Render provides the real HTTPS address, for example `https://your-service-name.onrender.com`. The guessed `janta-garage.onrender.com` address currently returns Not Found because no Render web service is connected or deployed under that name.
+
+## Windows production-style server
+
+```powershell
+& .\.venv\Scripts\python.exe -m waitress --listen=127.0.0.1:8000 wsgi:application
+```
