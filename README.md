@@ -41,3 +41,9 @@ The website includes a PWA manifest, 512px icon, and service worker. Deploy it t
 `/.well-known/assetlinks.json` is served by the Flask app. Before Play Store publication, set `ANDROID_SHA256_FINGERPRINT` to the Play App Signing SHA-256 fingerprint from Google Play Console. The same package name must be used everywhere.
 
 Android packages require Android 7.0 or newer. PWABuilder/Trusted Web Activity packages do not contain a copy of the Flask server; they launch the HTTPS-hosted PWA.
+
+## Deploy public HTTPS service
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Devsajan-1/Garage)
+
+After successful deployment, Render provides the real HTTPS address, for example `https://your-service-name.onrender.com`. The guessed `janta-garage.onrender.com` address currently returns Not Found because no Render web service is connected or deployed under that name.

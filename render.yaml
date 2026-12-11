@@ -7,7 +7,7 @@ services:
     healthCheckPath: /
     envVars:
       - key: PYTHON_VERSION
-        value: 3.14.0
+        value: 3.13.7
       - key: GARAGE_PHONE
         sync: false
       - key: GARAGE_PHONE_DISPLAY
