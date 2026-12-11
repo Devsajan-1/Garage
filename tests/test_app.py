@@ -89,6 +89,7 @@ class BookingTestCase(unittest.TestCase):
         self.assertFalse(body["meta_token_configured"])
         self.assertFalse(body["meta_phone_id_configured"])
         self.assertFalse(body["ready"])
+        self.assertIn("template_name", body)
 
 if __name__ == "__main__":
     unittest.main()

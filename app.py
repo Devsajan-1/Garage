@@ -17,6 +17,8 @@ GARAGE_PHONE_DISPLAY = os.environ.get("GARAGE_PHONE_DISPLAY", "+91 90000 00000")
 
 META_WA_TOKEN = os.environ.get("META_WA_TOKEN", "")
 META_WA_PHONE_ID = os.environ.get("META_WA_PHONE_ID", "")
+META_WA_TEMPLATE_NAME = os.environ.get("META_WA_TEMPLATE_NAME", "janta_garage_booking")
+META_WA_TEMPLATE_LANGUAGE = os.environ.get("META_WA_TEMPLATE_LANGUAGE", "en")
 
 DISTRICTS = [
     "Angul", "Balangir", "Balasore", "Bargarh", "Bhadrak", "Boudh",
@@ -244,13 +246,29 @@ def send_meta_whatsapp_notification(recipient, text):
     if not META_WA_TOKEN or not META_WA_PHONE_ID:
         return "not_configured"
 
-    payload = {
-        "messaging_product": "whatsapp",
-        "recipient_type": "individual",
-        "to": recipient,
-        "type": "text",
-        "text": {"preview_url": True, "body": text},
-    }
+    if META_WA_TEMPLATE_NAME:
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": recipient,
+            "type": "template",
+            "template": {
+                "name": META_WA_TEMPLATE_NAME,
+                "language": {"code": META_WA_TEMPLATE_LANGUAGE},
+                "components": [{
+                    "type": "body",
+                    "parameters": [{"type": "text", "text": text[:1000]}],
+                }],
+            },
+        }
+    else:
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": recipient,
+            "type": "text",
+            "text": {"preview_url": True, "body": text},
+        }
     request = Request(
         f"https://graph.facebook.com/v21.0/{META_WA_PHONE_ID}/messages",
         data=json.dumps(payload).encode("utf-8"),
@@ -265,7 +283,11 @@ def send_meta_whatsapp_notification(recipient, text):
             response.read()
         return "sent"
     except HTTPError as error:
-        return f"api_error_{error.code}"
+        try:
+            response_body = error.read().decode("utf-8", errors="replace")[:500]
+        except Exception:
+            response_body = ""
+        return f"api_error_{error.code}:{response_body}"
     except (URLError, TimeoutError):
         return "network_error"
     except Exception:
@@ -278,6 +300,8 @@ def notification_status():
         "garage_number_configured": GARAGE_PHONE != "919000000000",
         "meta_token_configured": bool(META_WA_TOKEN),
         "meta_phone_id_configured": bool(META_WA_PHONE_ID),
+        "template_name": META_WA_TEMPLATE_NAME,
+        "template_language": META_WA_TEMPLATE_LANGUAGE,
         "ready": bool(META_WA_TOKEN and META_WA_PHONE_ID and GARAGE_PHONE != "919000000000"),
     })
 

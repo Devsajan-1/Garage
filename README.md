@@ -34,6 +34,10 @@ Set these Render environment variables for automatic Meta WhatsApp alerts:
 
 After registration, the backend sends the booking and Google Maps location to the garage without displaying a WhatsApp send button to the customer.
 
+## Meta template setup
+
+Create an approved WhatsApp template named `janta_garage_booking` with one body variable `{{1}}`. Set `META_WA_TEMPLATE_LANGUAGE` to the template language code, usually `en` or `en_US`. Meta WhatsApp templates are required for messages initiated outside the customer 24-hour response window.
+
 ## Install as an app
 
 The website includes a PWA manifest, 512px icon, and service worker. Deploy it to HTTPS, open the public URL in Chrome or Edge, and choose **Install app**.

@@ -20,3 +20,7 @@ services:
         sync: false
       - key: META_WA_PHONE_ID
         sync: false
+      - key: META_WA_TEMPLATE_NAME
+        value: janta_garage_booking
+      - key: META_WA_TEMPLATE_LANGUAGE
+        value: en
