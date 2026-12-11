@@ -57,7 +57,7 @@ After successful deployment, Render provides the real HTTPS address, for example
 The Render start command must bind to `$PORT`:
 
 ```text
-gunicorn wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+waitress-serve --listen=0.0.0.0:$PORT --threads=4 wsgi:application
 ```
 
-Do not use `127.0.0.1` or port `8000` directly in a hosted deployment.
+Waitress works on both Linux and Windows. Do not use `127.0.0.1` or port `8000` directly in a hosted deployment.
