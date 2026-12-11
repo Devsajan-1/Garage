@@ -32,11 +32,15 @@ Set these Render environment variables for automatic Meta WhatsApp alerts:
 - `META_WA_PHONE_ID` — WhatsApp Phone Number ID
 - `GARAGE_PHONE` — recipient number in country-code format, such as `917064145322`
 
-After registration, the backend sends the booking and Google Maps location to the garage without displaying a WhatsApp send button to the customer.
+After registration, the backend sends the booking and Google Maps location to the garage. It sends a confirmation to the customer's mobile only when they opt in on the booking form. Both use approved templates and Meta API credentials. The booking page reports whether each request was accepted by Meta; final delivery can be checked in WhatsApp Manager.
 
 ## Meta template setup
 
 Create an approved WhatsApp template named `janta_garage_booking` with one body variable `{{1}}`. Set `META_WA_TEMPLATE_LANGUAGE` to the template language code, usually `en` or `en_US`. Meta WhatsApp templates are required for messages initiated outside the customer 24-hour response window.
+
+Create a second approved template named `janta_garage_customer_confirmation` with two body variables, for example: `Hi {{1}}, we received your Janta Garage booking {{2}}. The garage will contact you to confirm.` Set `META_WA_CUSTOMER_TEMPLATE_LANGUAGE` to its language code. The first variable is the customer's name and the second is the booking ID.
+
+On Render, set `GARAGE_PHONE` to the garage's WhatsApp number in international format without `+`, and set `META_WA_TOKEN` and `META_WA_PHONE_ID` from your WhatsApp Business app in Meta. Keep the token private. Confirm both templates are approved and use the exact names and language codes configured in Render, then redeploy. `/api/notification-status` reports which configuration fields are present without exposing credentials.
 
 ## Install as an app
 

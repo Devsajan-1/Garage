@@ -20,6 +20,7 @@ form.addEventListener('submit', async (event) => {
     vehicle_type: formData.get('vehicle_type'),
     name: formData.get('name'),
     phone: formData.get('phone'),
+    whatsapp_consent: formData.get('whatsapp_consent') === 'on',
     model: formData.get('model'),
     reg: formData.get('reg'),
     services: formData.getAll('services'),
@@ -66,8 +67,15 @@ form.addEventListener('submit', async (event) => {
     title.textContent = `✅ Booking saved — ${result.booking_id}`;
     const copy = document.createElement('p');
     copy.textContent = 'Your booking has been submitted. Janta Garage will contact you to confirm.';
+    const garageNotice = document.createElement('p');
+    garageNotice.textContent = notificationMessage('Garage alert', result.notification_status);
+    const customerNotice = document.createElement('p');
+    customerNotice.textContent = notificationMessage('WhatsApp confirmation', result.customer_notification_status);
 
-    statusBox.append(title, copy);
+    if (result.notification_status !== 'accepted_by_meta' || result.customer_notification_status !== 'accepted_by_meta') {
+      statusBox.className = 'success notification-warning';
+    }
+    statusBox.append(title, copy, garageNotice, customerNotice);
     statusBox.scrollIntoView({behavior: 'smooth', block: 'center'});
   } catch (error) {
     statusBox.className = 'error';
@@ -76,6 +84,25 @@ form.addEventListener('submit', async (event) => {
     submitButton.disabled = false;
   }
 });
+
+function notificationMessage(label, state) {
+  if (state === 'accepted_by_meta') {
+    return `${label}: accepted by WhatsApp. Delivery may take a short time.`;
+  }
+  if (state === 'not_configured') {
+    return `${label}: not sent. WhatsApp API credentials or an approved message template are missing.`;
+  }
+  if (state === 'not_opted_in') {
+    return `${label}: not sent because WhatsApp consent was not selected.`;
+  }
+  if (state?.startsWith('api_error_')) {
+    return `${label}: WhatsApp rejected the message. Check the Meta token, phone number ID, recipient, and approved template settings.`;
+  }
+  if (state === 'network_error') {
+    return `${label}: could not reach WhatsApp. The booking is saved; contact the garage directly to confirm.`;
+  }
+  return `${label}: could not be sent. The booking is saved; contact the garage directly to confirm.`;
+}
 
 const locationButton = document.querySelector('#share-location');
 const locationStatus = document.querySelector('#location-status');

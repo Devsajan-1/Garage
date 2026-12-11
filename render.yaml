@@ -24,3 +24,7 @@ services:
         value: janta_garage_booking
       - key: META_WA_TEMPLATE_LANGUAGE
         value: en
+      - key: META_WA_CUSTOMER_TEMPLATE_NAME
+        value: janta_garage_customer_confirmation
+      - key: META_WA_CUSTOMER_TEMPLATE_LANGUAGE
+        value: en

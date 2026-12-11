@@ -19,6 +19,8 @@ META_WA_TOKEN = os.environ.get("META_WA_TOKEN", "")
 META_WA_PHONE_ID = os.environ.get("META_WA_PHONE_ID", "")
 META_WA_TEMPLATE_NAME = os.environ.get("META_WA_TEMPLATE_NAME", "janta_garage_booking")
 META_WA_TEMPLATE_LANGUAGE = os.environ.get("META_WA_TEMPLATE_LANGUAGE", "en")
+META_WA_CUSTOMER_TEMPLATE_NAME = os.environ.get("META_WA_CUSTOMER_TEMPLATE_NAME", "janta_garage_customer_confirmation")
+META_WA_CUSTOMER_TEMPLATE_LANGUAGE = os.environ.get("META_WA_CUSTOMER_TEMPLATE_LANGUAGE", META_WA_TEMPLATE_LANGUAGE)
 
 DISTRICTS = [
     "Angul", "Balangir", "Balasore", "Bargarh", "Bhadrak", "Boudh",
@@ -67,6 +69,7 @@ def init_db():
             ("longitude", "TEXT"),
             ("location_accuracy", "TEXT"),
             ("notification_status", "TEXT"),
+            ("customer_notification_status", "TEXT"),
         ):
             if column not in columns:
                 connection.execute(f"ALTER TABLE bookings ADD COLUMN {column} {definition}")
@@ -230,34 +233,51 @@ def create_booking():
         f"{('\\nLocation accuracy: ' + location_accuracy + ' meters') if location_accuracy else ''}"
     )
 
-    notification_status = send_meta_whatsapp_notification(GARAGE_PHONE, message)
+    notification_status = send_meta_whatsapp_notification(
+        GARAGE_PHONE, message, META_WA_TEMPLATE_NAME, META_WA_TEMPLATE_LANGUAGE
+    )
+    if data.get("whatsapp_consent") is True:
+        customer_notification_status = send_meta_whatsapp_notification(
+            f"91{phone}",
+            f"Hi {str(data['name']).strip()}, we received your Janta Garage booking {booking_id}. The garage will contact you to confirm.",
+            META_WA_CUSTOMER_TEMPLATE_NAME,
+            META_WA_CUSTOMER_TEMPLATE_LANGUAGE,
+            parameters=[str(data["name"]).strip(), booking_id],
+        )
+    else:
+        customer_notification_status = "not_opted_in"
     with closing(get_db()) as connection:
-        connection.execute("UPDATE bookings SET notification_status = ? WHERE id = ?", (notification_status, booking_id))
+        connection.execute(
+            "UPDATE bookings SET notification_status = ?, customer_notification_status = ? WHERE id = ?",
+            (notification_status, customer_notification_status, booking_id),
+        )
         connection.commit()
 
     return jsonify({
         "ok": True,
         "booking_id": booking_id,
         "notification_status": notification_status,
+        "customer_notification_status": customer_notification_status,
     }), 201
 
 
-def send_meta_whatsapp_notification(recipient, text):
+def send_meta_whatsapp_notification(recipient, text, template_name, template_language, parameters=None):
     if not META_WA_TOKEN or not META_WA_PHONE_ID:
         return "not_configured"
 
-    if META_WA_TEMPLATE_NAME:
+    if template_name:
+        template_parameters = parameters or [text[:1000]]
         payload = {
             "messaging_product": "whatsapp",
             "recipient_type": "individual",
             "to": recipient,
             "type": "template",
             "template": {
-                "name": META_WA_TEMPLATE_NAME,
-                "language": {"code": META_WA_TEMPLATE_LANGUAGE},
+                "name": template_name,
+                "language": {"code": template_language},
                 "components": [{
                     "type": "body",
-                    "parameters": [{"type": "text", "text": text[:1000]}],
+                    "parameters": [{"type": "text", "text": value[:1000]} for value in template_parameters],
                 }],
             },
         }
@@ -281,13 +301,14 @@ def send_meta_whatsapp_notification(recipient, text):
     try:
         with urlopen(request, timeout=10) as response:
             response.read()
-        return "sent"
+        return "accepted_by_meta"
     except HTTPError as error:
         try:
             response_body = error.read().decode("utf-8", errors="replace")[:500]
         except Exception:
             response_body = ""
-        return f"api_error_{error.code}:{response_body}"
+        app.logger.warning("WhatsApp API rejected a notification (HTTP %s): %s", error.code, response_body)
+        return f"api_error_{error.code}"
     except (URLError, TimeoutError):
         return "network_error"
     except Exception:
@@ -302,7 +323,11 @@ def notification_status():
         "meta_phone_id_configured": bool(META_WA_PHONE_ID),
         "template_name": META_WA_TEMPLATE_NAME,
         "template_language": META_WA_TEMPLATE_LANGUAGE,
-        "ready": bool(META_WA_TOKEN and META_WA_PHONE_ID and GARAGE_PHONE != "919000000000"),
+        "customer_template_name": META_WA_CUSTOMER_TEMPLATE_NAME,
+        "customer_template_language": META_WA_CUSTOMER_TEMPLATE_LANGUAGE,
+        "garage_ready": bool(META_WA_TOKEN and META_WA_PHONE_ID and GARAGE_PHONE != "919000000000" and META_WA_TEMPLATE_NAME),
+        "customer_ready": bool(META_WA_TOKEN and META_WA_PHONE_ID and META_WA_CUSTOMER_TEMPLATE_NAME),
+        "ready": bool(META_WA_TOKEN and META_WA_PHONE_ID and GARAGE_PHONE != "919000000000" and META_WA_TEMPLATE_NAME and META_WA_CUSTOMER_TEMPLATE_NAME),
     })
 
 
