@@ -60,4 +60,10 @@ The Render start command must bind to `$PORT`:
 python -m waitress --listen=0.0.0.0:$PORT --threads=4 wsgi:application
 ```
 
+The Render start command uses `start.py`, which reads the `PORT` environment variable directly:
+
+```text
+python start.py
+```
+
 Waitress works on both Linux and Windows. Do not use `127.0.0.1` or port `8000` directly in a hosted deployment.
