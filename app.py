@@ -74,7 +74,9 @@ def init_db():
 @app.route("/.well-known/assetlinks.json")
 def android_asset_links():
     package_name = os.environ.get("ANDROID_PACKAGE_NAME", "com.jantagarage.app")
-    fingerprint = os.environ.get("ANDROID_SHA256_FINGERPRINT", "")
+    fingerprint = os.environ.get("ANDROID_SHA256_FINGERPRINT") or (
+        "AE:94:A6:73:6B:73:88:5D:8C:0A:7B:2C:EA:8D:1C:7D:2E:C5:2C:C1:FE:CB:E2:8B:7E:23:B3:B6:00:A2:48:7F"
+    )
     statements = []
     if fingerprint:
         statements = [{

@@ -2,6 +2,7 @@ import unittest
 import io
 from contextlib import redirect_stdout
 from datetime import date
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 import app as app_module
@@ -84,10 +85,19 @@ class BookingTestCase(unittest.TestCase):
         response.close()
 
     def test_asset_links_is_available(self):
-        response = self.client.get("/.well-known/assetlinks.json")
+        with patch.dict(app_module.os.environ, {
+            "ANDROID_PACKAGE_NAME": "com.jantagarage.app",
+            "ANDROID_SHA256_FINGERPRINT": "",
+        }):
+            response = self.client.get("/.well-known/assetlinks.json")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content_type, "application/json")
-        self.assertIsInstance(response.get_json(), list)
+        statement = response.get_json()[0]
+        self.assertEqual(statement["target"]["package_name"], "com.jantagarage.app")
+        self.assertEqual(
+            statement["target"]["sha256_cert_fingerprints"],
+            ["AE:94:A6:73:6B:73:88:5D:8C:0A:7B:2C:EA:8D:1C:7D:2E:C5:2C:C1:FE:CB:E2:8B:7E:23:B3:B6:00:A2:48:7F"],
+        )
         response.close()
 
     def test_notification_status_is_safe(self):
