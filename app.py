@@ -25,6 +25,19 @@ DISTRICTS = [
 app = Flask(__name__)
 
 
+@app.after_request
+def log_booking_result(response):
+    if request.endpoint == "create_booking":
+        result = response.get_json(silent=True) or {}
+        if response.status_code < 400 and result.get("ok"):
+            app.logger.info("Booking successful: %s", result.get("booking_id", "unknown"))
+        else:
+            errors = result.get("errors", [])
+            detail = "; ".join(str(error) for error in errors) or "Request failed"
+            app.logger.warning("Booking failed (HTTP %s): %s", response.status_code, detail)
+    return response
+
+
 def get_db():
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row

@@ -52,7 +52,8 @@ form.addEventListener('submit', async (event) => {
 
     if (!response.ok) {
       statusBox.className = 'error';
-      statusBox.textContent = result.errors.join(' ');
+      statusBox.textContent = result.errors?.join(' ') || 'Booking could not be saved.';
+      statusBox.scrollIntoView({behavior: 'smooth', block: 'center'});
       return;
     }
 
@@ -62,13 +63,19 @@ form.addEventListener('submit', async (event) => {
     const title = document.createElement('b');
     title.textContent = `Booking saved — ${result.booking_id}`;
     const copy = document.createElement('p');
-    copy.textContent = 'Opening WhatsApp. Review your booking, tap Send, then share your live location in the chat.';
-    statusBox.append(title, copy);
+    copy.textContent = 'Review the booking in WhatsApp, tap Send, then share your live location in the chat.';
+    const whatsappLink = document.createElement('a');
+    whatsappLink.href = result.whatsapp_url;
+    whatsappLink.target = '_blank';
+    whatsappLink.rel = 'noopener noreferrer';
+    whatsappLink.className = 'btn';
+    whatsappLink.textContent = 'Open WhatsApp to send booking';
+    statusBox.append(title, copy, whatsappLink);
     statusBox.scrollIntoView({behavior: 'smooth', block: 'center'});
-    window.location.assign(result.whatsapp_url);
   } catch (error) {
     statusBox.className = 'error';
-    statusBox.textContent = 'Could not save the booking. Please try again.';
+    statusBox.textContent = 'Could not reach the booking server. Check your connection and try again.';
+    statusBox.scrollIntoView({behavior: 'smooth', block: 'center'});
   } finally {
     submitButton.disabled = false;
   }
