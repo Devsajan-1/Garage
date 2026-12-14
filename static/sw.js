@@ -1,4 +1,4 @@
-const CACHE_NAME = 'janta-garage-v1';
+const CACHE_NAME = 'janta-garage-v2';
 const CORE_ASSETS = [
   '/',
   '/static/style.css',
