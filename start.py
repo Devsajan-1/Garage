@@ -1,12 +1,25 @@
 import os
+import webbrowser
 
-from waitress import serve
+from waitress import create_server
 
 from wsgi import application
 
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "8000"))
-    server_url = os.environ.get("RENDER_EXTERNAL_URL", f"http://127.0.0.1:{port}")
-    print(f"Server running at {server_url}", flush=True)
-    serve(application, host="0.0.0.0", port=port, threads=4)
+    try:
+        port = int(os.environ.get("PORT", "8000"))
+        server_url = os.environ.get("RENDER_EXTERNAL_URL", f"http://127.0.0.1:{port}")
+        server = create_server(application, host="0.0.0.0", port=port, threads=4)
+    except Exception as error:
+        print(f"SERVER FAILED TO START: {error}", flush=True)
+        raise SystemExit(1) from error
+
+    print(f"SERVER RUNNING SUCCESSFULLY: {server_url}", flush=True)
+    if not os.environ.get("RENDER_EXTERNAL_URL"):
+        webbrowser.open(server_url)
+    try:
+        server.run()
+    except KeyboardInterrupt:
+        print("SERVER STOPPED", flush=True)
+        server.close()

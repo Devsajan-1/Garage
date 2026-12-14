@@ -1,4 +1,6 @@
 import unittest
+import io
+from contextlib import redirect_stdout
 from datetime import date
 from urllib.parse import parse_qs, urlparse
 
@@ -18,7 +20,8 @@ class BookingTestCase(unittest.TestCase):
         self.assertIn(b"Book your repair", response.data)
 
     def test_rejects_invalid_phone(self):
-        with self.assertLogs(app_module.app.logger, level="WARNING") as logs:
+        output = io.StringIO()
+        with redirect_stdout(output):
             response = self.client.post("/api/bookings", json={
                 "vehicle_type": "Bike",
                 "name": "Test User",
@@ -34,7 +37,7 @@ class BookingTestCase(unittest.TestCase):
             })
         self.assertEqual(response.status_code, 400)
         self.assertFalse(response.get_json()["ok"])
-        self.assertIn("Booking failed (HTTP 400)", logs.output[0])
+        self.assertIn("BOOKING FAILED (HTTP 400)", output.getvalue())
 
     def test_placeholder_number_is_rejected(self):
         app_module.GARAGE_PHONE = "919000000000"
@@ -43,7 +46,8 @@ class BookingTestCase(unittest.TestCase):
 
     def test_valid_booking_is_saved(self):
         app_module.GARAGE_PHONE = "919876543210"
-        with self.assertLogs(app_module.app.logger, level="INFO") as logs:
+        output = io.StringIO()
+        with redirect_stdout(output):
             response = self.client.post("/api/bookings", json={
                 "vehicle_type": "Bike",
                 "name": "Test User",
@@ -63,7 +67,7 @@ class BookingTestCase(unittest.TestCase):
                 "location_accuracy": "25",
             })
         self.assertEqual(response.status_code, 201)
-        self.assertIn("Booking successful:", logs.output[0])
+        self.assertIn("BOOKING SUCCESSFUL:", output.getvalue())
         body = response.get_json()
         self.assertTrue(body["ok"])
         self.assertEqual(body["whatsapp_url"].split("?")[0], "https://wa.me/919876543210")
