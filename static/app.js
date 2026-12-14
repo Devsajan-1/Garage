@@ -66,7 +66,6 @@ form.addEventListener('submit', async (event) => {
     copy.textContent = 'Review the booking in WhatsApp, tap Send, then share your live location in the chat.';
     const whatsappLink = document.createElement('a');
     whatsappLink.href = result.whatsapp_url;
-    whatsappLink.target = '_blank';
     whatsappLink.rel = 'noopener noreferrer';
     whatsappLink.className = 'btn';
     whatsappLink.textContent = 'Open WhatsApp to send booking';

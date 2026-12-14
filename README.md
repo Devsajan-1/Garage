@@ -34,19 +34,18 @@ After a customer submits the booking form, the app saves the booking and opens a
 
 The website includes a PWA manifest, 512px icon, and service worker. Deploy it to HTTPS, open the public URL in Chrome or Edge, and choose **Install app**.
 
-### Build an Android APK/AAB with PWABuilder
+### Build a native Android app
 
-1. Deploy the Flask app using `render.yaml`, Railway, Fly.io, Azure, or another HTTPS host.
-2. Set `GARAGE_PHONE`, `GARAGE_PHONE_DISPLAY`, and optionally `ANDROID_PACKAGE_NAME` in production.
-3. Open https://www.pwabuilder.com/ and enter the HTTPS deployment URL.
-4. Choose **Package for stores** → **Generate Package** in the Android section.
-5. Use package ID `com.jantagarage.app` unless you change `ANDROID_PACKAGE_NAME`.
-6. Select **Google Play**, app version `1.0.0.0`, version code `1`, and a signing key.
-7. Download the package ZIP. It contains an APK/AAB and a signing key.
+The Android project in `android/` uses a native WebView, so the garage site stays inside the app instead of opening Chrome. WhatsApp booking links open the WhatsApp app so the customer can send the booking and location.
 
-`/.well-known/assetlinks.json` is served by the Flask app. Before Play Store publication, set `ANDROID_SHA256_FINGERPRINT` to the Play App Signing SHA-256 fingerprint from Google Play Console. The same package name must be used everywhere.
+To build a test APK:
 
-Android packages require Android 7.0 or newer. PWABuilder/Trusted Web Activity packages do not contain a copy of the Flask server; they launch the HTTPS-hosted PWA.
+1. Install Android Studio and its Android SDK.
+2. Open the `android/` folder in Android Studio and allow Gradle sync to finish.
+3. Choose **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
+4. Install the generated APK on an Android device.
+
+For Google Play, choose **Build → Generate Signed Bundle / APK** and create a new private signing key. Do not reuse the key that was previously shared. The app loads `https://garage-um9n.onrender.com/`, so it needs an internet connection; it does not depend on TWA asset-link verification.
 
 ## Deploy public HTTPS service
 

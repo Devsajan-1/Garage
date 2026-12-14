@@ -4,3 +4,12 @@ __pycache__/
 bookings.db
 GarageReference/
 .vscode/
+.env
+.env.*
+android/.gradle/
+android/local.properties
+android/**/build/
+*.apk
+*.aab
+*.jks
+*.keystore
