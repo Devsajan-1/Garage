@@ -1,9 +1,14 @@
 import os
+import signal
 import webbrowser
 
 from waitress import create_server
 
 from wsgi import application
+
+
+def handle_sigterm(_signum, _frame):
+    raise KeyboardInterrupt
 
 
 if __name__ == "__main__":
@@ -18,8 +23,12 @@ if __name__ == "__main__":
     print(f"SERVER RUNNING SUCCESSFULLY: {server_url}", flush=True)
     if not os.environ.get("RENDER_EXTERNAL_URL"):
         webbrowser.open(server_url)
+
+    signal.signal(signal.SIGTERM, handle_sigterm)
     try:
         server.run()
     except KeyboardInterrupt:
-        print("SERVER STOPPED", flush=True)
+        pass
+    finally:
         server.close()
+        print("SERVER STOPPED", flush=True)
