@@ -24,19 +24,11 @@ $env:GARAGE_PHONE_DISPLAY="+91 98765 43210"
 
 Bookings are stored in `bookings.db`.
 
-## WhatsApp registration notifications
+## WhatsApp booking handoff
 
-Set these Render environment variables for automatic Meta WhatsApp alerts:
+Set `GARAGE_PHONE` to the garage's WhatsApp number in international format with digits only, such as `917064145322`. No Meta developer account, access token, Phone Number ID, or approved template is needed.
 
-- `META_WA_TOKEN` — permanent or generated WhatsApp API access token
-- `META_WA_PHONE_ID` — WhatsApp Phone Number ID
-- `GARAGE_PHONE` — recipient number in country-code format, such as `917064145322`
-
-After registration, the backend sends the booking and Google Maps location to the garage without displaying a WhatsApp send button to the customer.
-
-## Meta template setup
-
-Create an approved WhatsApp template named `janta_garage_booking` with one body variable `{{1}}`. Set `META_WA_TEMPLATE_LANGUAGE` to the template language code, usually `en` or `en_US`. Meta WhatsApp templates are required for messages initiated outside the customer 24-hour response window.
+After a customer submits the booking form, the app saves the booking and opens a WhatsApp chat to the garage with the booking details prefilled. The customer must tap **Send** in WhatsApp, then attach and share their live location in the chat. The local `/api/notification-status` endpoint reports whether the garage number is configured; it does not send messages.
 
 ## Install as an app
 

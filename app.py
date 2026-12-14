@@ -4,9 +4,7 @@ import sqlite3
 from contextlib import closing
 from datetime import date, datetime
 from pathlib import Path
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError, URLError
-import json
+from urllib.parse import urlencode
 
 from flask import Flask, jsonify, render_template, request, send_from_directory
 
@@ -14,11 +12,6 @@ BASE_DIR = Path(__file__).resolve().parent
 DATABASE = BASE_DIR / "bookings.db"
 GARAGE_PHONE = os.environ.get("GARAGE_PHONE", "919000000000")
 GARAGE_PHONE_DISPLAY = os.environ.get("GARAGE_PHONE_DISPLAY", "+91 90000 00000")
-
-META_WA_TOKEN = os.environ.get("META_WA_TOKEN", "")
-META_WA_PHONE_ID = os.environ.get("META_WA_PHONE_ID", "")
-META_WA_TEMPLATE_NAME = os.environ.get("META_WA_TEMPLATE_NAME", "janta_garage_booking")
-META_WA_TEMPLATE_LANGUAGE = os.environ.get("META_WA_TEMPLATE_LANGUAGE", "en")
 
 DISTRICTS = [
     "Angul", "Balangir", "Balasore", "Bargarh", "Bhadrak", "Boudh",
@@ -62,14 +55,6 @@ def init_db():
             """
         )
         columns = {row[1] for row in connection.execute("PRAGMA table_info(bookings)")}
-        for column, definition in (
-            ("latitude", "TEXT"),
-            ("longitude", "TEXT"),
-            ("location_accuracy", "TEXT"),
-            ("notification_status", "TEXT"),
-        ):
-            if column not in columns:
-                connection.execute(f"ALTER TABLE bookings ADD COLUMN {column} {definition}")
         connection.commit()
 
 
@@ -114,8 +99,9 @@ def create_booking():
     if not isinstance(data, dict):
         return jsonify({"ok": False, "errors": ["Invalid request data"]}), 400
 
-    if GARAGE_PHONE == "919000000000":
-        return jsonify({"ok": False, "errors": ["WhatsApp is not configured. Set GARAGE_PHONE before taking bookings."]}), 503
+    garage_phone = re.sub(r"\D", "", GARAGE_PHONE)
+    if garage_phone == "919000000000" or not re.fullmatch(r"[1-9]\d{7,14}", garage_phone):
+        return jsonify({"ok": False, "errors": ["Garage WhatsApp number is not configured. Set GARAGE_PHONE before taking bookings."]}), 503
 
     required = ("vehicle_type", "name", "phone", "model", "district", "town", "address", "date", "slot", "where")
     missing = [field for field in required if not str(data.get(field, "")).strip()]
@@ -160,24 +146,6 @@ def create_booking():
     if not services and not issue:
         return jsonify({"ok": False, "errors": ["Select a service or describe the problem"]}), 400
 
-    latitude = str(data.get("latitude", "")).strip()
-    longitude = str(data.get("longitude", "")).strip()
-    location_accuracy = str(data.get("location_accuracy", "")).strip()
-
-    if (latitude or longitude) and not (latitude and longitude):
-        return jsonify({"ok": False, "errors": ["Both latitude and longitude are required"]}), 400
-
-    if latitude:
-        try:
-            lat_value = float(latitude)
-            lng_value = float(longitude)
-            if not (-90 <= lat_value <= 90 and -180 <= lng_value <= 180):
-                raise ValueError
-            latitude = f"{lat_value:.7f}"
-            longitude = f"{lng_value:.7f}"
-        except (TypeError, ValueError):
-            return jsonify({"ok": False, "errors": ["Invalid shared location"]}), 400
-
     booking_id = f"JG{date.today().strftime('%Y%m%d')}-{os.urandom(3).hex().upper()}"
     registration = str(data.get("reg", "")).strip().upper()
     service_text = ", ".join(str(service) for service in services) if isinstance(services, list) else ""
@@ -188,9 +156,8 @@ def create_booking():
             INSERT INTO bookings (
                 id, vehicle_type, customer_name, phone, vehicle_model,
                 registration, services, issue, district, town, address,
-                preferred_date, time_slot, service_location, created_at,
-                latitude, longitude, location_accuracy, notification_status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                preferred_date, time_slot, service_location, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 booking_id,
@@ -208,10 +175,6 @@ def create_booking():
                 str(data["slot"]),
                 str(data["where"]),
                 datetime.now().isoformat(timespec="seconds"),
-                latitude,
-                longitude,
-                location_accuracy,
-                "pending",
             ),
         )
         connection.commit()
@@ -225,84 +188,26 @@ def create_booking():
         f"Name: {str(data['name']).strip()}\nPhone: {phone}\n"
         f"Location: {str(data['address']).strip()}, {str(data['town']).strip()}, {data['district']}, Odisha\n"
         f"Date: {preferred_date.isoformat()} – {data['slot']}\n"
-        f"Service at: {data['where']}"
-        f"{('\\nCustomer live location: https://www.google.com/maps?q=' + latitude + ',' + longitude) if latitude and longitude else ''}"
-        f"{('\\nLocation accuracy: ' + location_accuracy + ' meters') if location_accuracy else ''}"
+        f"Service at: {data['where']}\n"
+        "After sending this booking, please share your live location in this WhatsApp chat."
     )
 
-    notification_status = send_meta_whatsapp_notification(GARAGE_PHONE, message)
-    with closing(get_db()) as connection:
-        connection.execute("UPDATE bookings SET notification_status = ? WHERE id = ?", (notification_status, booking_id))
-        connection.commit()
+    whatsapp_url = f"https://wa.me/{garage_phone}?{urlencode({'text': message})}"
 
     return jsonify({
         "ok": True,
         "booking_id": booking_id,
-        "notification_status": notification_status,
+        "whatsapp_url": whatsapp_url,
     }), 201
-
-
-def send_meta_whatsapp_notification(recipient, text):
-    if not META_WA_TOKEN or not META_WA_PHONE_ID:
-        return "not_configured"
-
-    if META_WA_TEMPLATE_NAME:
-        payload = {
-            "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": recipient,
-            "type": "template",
-            "template": {
-                "name": META_WA_TEMPLATE_NAME,
-                "language": {"code": META_WA_TEMPLATE_LANGUAGE},
-                "components": [{
-                    "type": "body",
-                    "parameters": [{"type": "text", "text": text[:1000]}],
-                }],
-            },
-        }
-    else:
-        payload = {
-            "messaging_product": "whatsapp",
-            "recipient_type": "individual",
-            "to": recipient,
-            "type": "text",
-            "text": {"preview_url": True, "body": text},
-        }
-    request = Request(
-        f"https://graph.facebook.com/v21.0/{META_WA_PHONE_ID}/messages",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {META_WA_TOKEN}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urlopen(request, timeout=10) as response:
-            response.read()
-        return "sent"
-    except HTTPError as error:
-        try:
-            response_body = error.read().decode("utf-8", errors="replace")[:500]
-        except Exception:
-            response_body = ""
-        return f"api_error_{error.code}:{response_body}"
-    except (URLError, TimeoutError):
-        return "network_error"
-    except Exception:
-        return "failed"
 
 
 @app.get("/api/notification-status")
 def notification_status():
+    garage_phone = re.sub(r"\D", "", GARAGE_PHONE)
+    configured = garage_phone != "919000000000" and bool(re.fullmatch(r"[1-9]\d{7,14}", garage_phone))
     return jsonify({
-        "garage_number_configured": GARAGE_PHONE != "919000000000",
-        "meta_token_configured": bool(META_WA_TOKEN),
-        "meta_phone_id_configured": bool(META_WA_PHONE_ID),
-        "template_name": META_WA_TEMPLATE_NAME,
-        "template_language": META_WA_TEMPLATE_LANGUAGE,
-        "ready": bool(META_WA_TOKEN and META_WA_PHONE_ID and GARAGE_PHONE != "919000000000"),
+        "garage_number_configured": configured,
+        "ready": configured,
     })
 
 

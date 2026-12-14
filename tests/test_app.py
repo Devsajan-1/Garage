@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from urllib.parse import parse_qs, urlparse
 
 import app as app_module
 from app import app
@@ -8,8 +9,6 @@ from app import app
 class BookingTestCase(unittest.TestCase):
     def setUp(self):
         app_module.GARAGE_PHONE = "919876543210"
-        app_module.META_WA_TOKEN = ""
-        app_module.META_WA_PHONE_ID = ""
         app.config.update(TESTING=True)
         self.client = app.test_client()
 
@@ -63,8 +62,11 @@ class BookingTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 201)
         body = response.get_json()
         self.assertTrue(body["ok"])
-        self.assertIn("notification_status", body)
-        self.assertNotIn("whatsapp_url", body)
+        self.assertEqual(body["whatsapp_url"].split("?")[0], "https://wa.me/919876543210")
+        message = parse_qs(urlparse(body["whatsapp_url"]).query)["text"][0]
+        self.assertIn("Test User", message)
+        self.assertIn("Near Sun Temple", message)
+        self.assertIn("share your live location", message)
 
     def test_manifest_is_installable(self):
         response = self.client.get("/manifest.webmanifest")
@@ -81,15 +83,11 @@ class BookingTestCase(unittest.TestCase):
         response.close()
 
     def test_notification_status_is_safe(self):
-        app_module.META_WA_TOKEN = ""
-        app_module.META_WA_PHONE_ID = ""
+        app_module.GARAGE_PHONE = "919000000000"
         response = self.client.get("/api/notification-status")
         self.assertEqual(response.status_code, 200)
         body = response.get_json()
-        self.assertFalse(body["meta_token_configured"])
-        self.assertFalse(body["meta_phone_id_configured"])
         self.assertFalse(body["ready"])
-        self.assertIn("template_name", body)
 
 if __name__ == "__main__":
     unittest.main()
