@@ -19,6 +19,15 @@ class BookingTestCase(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Book your repair", response.data)
+        self.assertIn(b'href="/static/JantaGarage.apk" download', response.data)
+        response.close()
+
+    def test_android_apk_is_downloadable(self):
+        response = self.client.get("/static/JantaGarage.apk")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data.startswith(b"PK\x03\x04"))
+        self.assertGreater(len(response.data), 0)
+        response.close()
 
     def test_rejects_invalid_phone(self):
         output = io.StringIO()
